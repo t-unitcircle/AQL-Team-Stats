@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja"><head>
+<html lang="ja">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AQL チームスタッツ＆スコアラー v38 FINAL</title>
@@ -809,7 +810,7 @@
     box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.72), 0 0 0 3px #38bdf8;
     z-index: 9001;
     pointer-events: none;
-    transition: all 0.22s ease;
+    transition: none;
   }
   .spotlight-popover {
     position: fixed;
@@ -849,6 +850,34 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+  }
+
+  /* Responsive setup guide (v40) */
+  .spotlight-backdrop { touch-action: none; }
+  .spotlight-popover {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-wrap: anywhere;
+  }
+  .spotlight-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .spotlight-actions { flex-shrink: 0; padding-top: 8px; border-top: 1px solid var(--border); }
+  .spotlight-actions .row { flex: 1; justify-content: flex-end; min-width: 0; }
+  .spotlight-actions button { white-space: normal; }
+  #spotlightExtraArea button { white-space: normal; margin-bottom: 6px; }
+  header .setup-guide-trigger { background: #32383f; color: #fff; border-color: #57606a; }
+  header .setup-guide-trigger:hover { background: #424a53; }
+  @media (max-width: 640px), (max-height: 480px) {
+    .spotlight-popover { padding: 10px 12px; font-size: 14px; }
+    .spotlight-title { font-size: 16px; }
+    .spotlight-actions button, #spotlightExtraArea button { min-height: 44px; }
+    .spotlight-actions { gap: 6px; }
+    .spotlight-actions .row { gap: 6px; }
+    #gasGuideModal .modal-dialog { max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); padding: 12px; overflow-wrap: anywhere; }
+    #gasGuideModal .modal-header { flex-wrap: wrap; }
+    #gasGuideModal .modal-header button { min-height: 44px; }
   }
 
   /* GAS Setup Modal */
@@ -931,6 +960,7 @@
 
 <header>
   <h1>AQL チームスタッツ＆40問スコアラー（10by10by10mini）</h1>
+  <button type="button" class="setup-guide-trigger" onclick="startSetupSpotlight(0)">初期設定ガイド</button>
 </header>
 
 <div class="team-bar">
@@ -1008,7 +1038,7 @@
 
       <div style="margin-top:8px; display:grid; grid-template-columns: 1fr auto; gap:8px;">
         <button class="btn-through" style="width:100%; padding:11px; font-size:14px;" onclick="recordThrough()">スルー（誰も押さず）</button>
-        <button onclick="undoLastAction()" id="undoBtn" style="padding:11px 14px; font-size:13px;" disabled="">1問戻る（Undo）</button>
+        <button onclick="undoLastAction()" id="undoBtn" style="padding:11px 14px; font-size:13px;" disabled>1問戻る（Undo）</button>
       </div>
 
       <div class="row" style="margin-top:14px; padding-top:10px; border-top:1px dashed var(--border); justify-content:space-between;">
@@ -1124,9 +1154,7 @@
         <div class="note" style="margin-top:4px;">
           1行1問で貼り付けてください（区切りはタブまたはカンマ。例：<code>日本の首都はどこ？[Tab]東京</code>、または問題文のみでも可）。スプレッドシートの2列をそのままコピー＆ペーストできます。
         </div>
-        <textarea id="qsetPasteArea" placeholder="1問目の問題文	1問目の答え
-2問目の問題文	2問目の答え
-..."></textarea>
+        <textarea id="qsetPasteArea" placeholder="1問目の問題文&#9;1問目の答え&#10;2問目の問題文&#9;2問目の答え&#10;..."></textarea>
         <div class="row">
           <button class="primary" onclick="applyQuestionSetFromText()">この試合に問題文・答えを反映して保存</button>
         </div>
@@ -1462,6 +1490,7 @@
       </p>
       <div class="row" style="margin-bottom:10px;">
         <button class="primary" id="gasUrlConfigBtn" onclick="configureGasUrl()">スプシURL設定</button>
+        <button onclick="copyCurrentGasUrl()">設定中のGAS URLをコピー</button>
         <button onclick="syncFromCloud(false)">最新データ再読込</button>
         <button onclick="syncToCloud(false)">今すぐスプシへ送信</button>
       </div>
@@ -1470,7 +1499,7 @@
         <button onclick="downloadEmptyHtml()">他チーム配布用HTMLを保存（empty）</button>
       </div>
       <div class="note">
-        ※ 代表者はGAS URL設定後、チームメンバー共有用HTMLを配布してください。emptyは接続先もチームデータも含まない初期状態のファイルです（GitHub公開にも利用可）。設定済みHTMLはGAS URLを含むため、チーム外に公開しないでください。
+        ※ Web公開版では「設定中のGAS URLをコピー」で接続先をチーム内に共有できます。HTML配布の場合は、代表者がGAS URL設定後、チームメンバー共有用HTMLを配布してください。emptyは接続先もチームデータも含まない初期状態のファイルです（GitHub公開にも利用可）。設定済みHTMLはGAS URLを含むため、チーム外に公開しないでください。
       </div>
     </div>
   </div>
@@ -1488,9 +1517,11 @@
 
       <div class="guide-section">
         <h3>1. チーム内のデータ共有（Googleスプレッドシート連携）</h3>
+        <p class="note">初期設定ガイドは、どのタブからでも画面上部の「初期設定ガイド」ボタンで再表示できます。</p>
         <ul>
           <li><strong>初期設定の流れ：</strong>「5. チーム・メンバー・設定」タブの<strong>「スプシURL設定」</strong>に自チーム用のGASウェブアプリURLを貼り付けます（まだ作成していない場合は右上の「スプシの作り方・GASコードを見る」を参照してください）。</li>
           <li><strong>残りメンバーへの共有：</strong>代表者がURLを設定し、「チームメンバー共有用HTMLを保存」で出力したファイルを配布します。受け取った人は開くと設定済みのGAS URLから最新データを読み込みます。試合データそのものはHTMLには含みません。</li>
+          <li><strong>Web公開版の共有：</strong>「設定中のGAS URLをコピー」で現在の接続先をコピーできます。ツールの公開URLとGAS URLをチーム内だけで共有し、各端末で「スプシURL設定」に貼り付けてください。</li>
           <li><strong>他チーム・一般公開：</strong>「他チーム配布用HTMLを保存（empty）」は接続先・チーム情報・試合データを含みません。受け取った代表者が自分のGAS URLを設定します。設定済みHTMLはチーム内だけで共有してください。</li>
           <li><strong>連携の変更・解除：</strong>「スプシURL設定」を空欄にして確定すると連携を解除します。端末内の保存先は配布ファイルと接続先ごとに分かれます。元の接続先に戻すと、その保存領域を再利用します。別の接続先へ自動的に試合データを持ち越すことはありません。</li>
           <li><strong>自動マージ保存と注意点：</strong>送信時に最新データを取得できた場合、試合ID・チームID単位で統合して保存します。ただし複数端末の同時送信による上書きを完全に防ぐ仕組みではありません。原則として記録・編集は1端末で行い、他の端末は最新データの再読込で閲覧してください。GAS URLを知る人が読み書きできる設定の場合は、URLをチーム外に公開しないでください。</li>
@@ -1565,11 +1596,13 @@
 <div id="spotlightWrapper" style="display:none;">
   <div class="spotlight-backdrop" id="spotlightBackdrop"></div>
   <div class="spotlight-focus-box" id="spotlightFocusBox"></div>
-  <div class="spotlight-popover" id="spotlightPopover">
-    <div class="spotlight-step-tag" id="spotlightStepTag">STEP 1 / 2</div>
-    <h3 class="spotlight-title" id="spotlightTitle">タイトル</h3>
-    <p class="spotlight-desc" id="spotlightDesc">説明文</p>
-    <div id="spotlightExtraArea" style="margin-bottom:10px;"></div>
+  <div class="spotlight-popover" id="spotlightPopover" role="dialog" aria-modal="true" aria-labelledby="spotlightTitle">
+    <div class="spotlight-content" id="spotlightContent">
+      <div class="spotlight-step-tag" id="spotlightStepTag">STEP 1 / 2</div>
+      <h3 class="spotlight-title" id="spotlightTitle">タイトル</h3>
+      <p class="spotlight-desc" id="spotlightDesc">説明文</p>
+      <div id="spotlightExtraArea"></div>
+    </div>
     <div class="spotlight-actions">
       <button onclick="closeSetupSpotlight()" style="font-size:12px; color:var(--muted);">閉じる</button>
       <div class="row" style="gap:6px;">
@@ -1625,19 +1658,19 @@ function doPost(e) {
     var rawSheet = ss.getSheetByName('RAW_JSON') || ss.insertSheet('RAW_JSON');
     rawSheet.getRange('A1').setValue(JSON.stringify(payload.appStore));
 
-    if (payload.summary &amp;&amp; payload.summary.statsRows) {
+    if (payload.summary && payload.summary.statsRows) {
       var stSheet = ss.getSheetByName('個人スタッツ') || ss.insertSheet('個人スタッツ');
       stSheet.clearContents();
       var sRows = payload.summary.statsRows;
-      if (sRows.length &gt; 0) {
+      if (sRows.length > 0) {
         stSheet.getRange(1, 1, sRows.length, sRows[0].length).setValues(sRows);
       }
     }
-    if (payload.summary &amp;&amp; payload.summary.matchRows) {
+    if (payload.summary && payload.summary.matchRows) {
       var mSheet = ss.getSheetByName('試合一覧') || ss.insertSheet('試合一覧');
       mSheet.clearContents();
       var mRows = payload.summary.matchRows;
-      if (mRows.length &gt; 0) {
+      if (mRows.length > 0) {
         mSheet.getRange(1, 1, mRows.length, mRows[0].length).setValues(mRows);
       }
     }
@@ -2399,8 +2432,8 @@ window.renderAqlFinalRoomConditionsV6=aqlLocal.renderAqlFinalRoomConditionsV6;
 </script>
 <script>
 // 配布ファイルに埋め込む情報は接続先と独立した保存領域IDのみ。
-const DEFAULT_GAS_WEBAPP_URL = "";
-const AQL_FILE_PROFILE = "94c6c20c-3937-43e8-8de1-90541d20ff89";
+const DEFAULT_GAS_WEBAPP_URL = '';
+const AQL_FILE_PROFILE = '';
 const STORAGE_KEY_MULTI = 'aql_stats_multi_v1';
 const STORAGE_KEY_GAS_URL = 'aql_stats_gas_url_v1';
 const LEGACY_KEY_ROSTER = 'aql_stats_roster_v1';
@@ -2478,6 +2511,26 @@ function configureGasUrl() {
   }
 }
 
+function copyCurrentGasUrl() {
+  const url = getGasUrl();
+  if (!url) {
+    alert('GAS URLが設定されていません。先に「スプシURL設定」から設定してください。');
+    return;
+  }
+  const manualCopy = () => {
+    prompt('現在設定中のGAS URLです。選択してコピーしてください。\n（チーム内だけで共有してください）', url);
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      navigator.clipboard.writeText(url).then(() => {
+        alert('現在設定中のGAS URLをコピーしました。チーム内だけで共有してください。');
+      }, manualCopy);
+    } catch (err) { manualCopy(); }
+  } else {
+    manualCopy();
+  }
+}
+
 function buildShareHtml(url) {
   // 新しい配布ファイルは同一オリジンで開いても旧データを継承しない。
   const profile = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -2548,8 +2601,8 @@ const SETUP_SPOTLIGHT_STEPS = [
     tab: 'roster',
     targetId: 'gasUrlConfigBtn',
     title: '① まずは共有用スプレッドシートを設定しましょう',
-    desc: 'チーム全員で同じ試合履歴・通算スタッツをリアルタイムに共有するため、最初に自チーム用のGoogleスプレッドシート（GAS URL）を登録します。代表者1人が設定すれば、あとはチームメンバー共有用HTMLを保存して配布できます。',
-    extraHtml: `<button type="button" onclick="openGasGuideModal()" style="width:100%; background:var(--primary-bg); color:var(--primary); border-color:#80ccff;">まだスプシURLを作っていない方はこちら（作り方＆コード）</button>`
+    desc: 'チーム全員で同じ試合履歴・通算スタッツをリアルタイムに共有するため、最初に自チーム用のGoogleスプレッドシート（GAS URL）を登録します。代表者からGAS URLを受け取った方は、下のボタンから設定できます。HTML配布の場合は設定済みHTMLも利用できます。',
+    extraHtml: `<button type="button" class="primary" onclick="configureGasUrl()" style="width:100%;">スプシURL設定</button><button type="button" onclick="openGasGuideModal()" style="width:100%; background:var(--primary-bg); color:var(--primary); border-color:#80ccff;">まだスプシURLを作っていない方はこちら（作り方＆コード）</button>`
   },
   {
     tab: 'roster',
@@ -2588,64 +2641,81 @@ function stepSetupSpotlight(delta) {
 
 function renderSpotlightStep() {
   const wrap = document.getElementById('spotlightWrapper');
-  const focusBox = document.getElementById('spotlightFocusBox');
   const popover = document.getElementById('spotlightPopover');
-  if (!wrap || !focusBox || !popover || spotlightStepIndex < 0) return;
-
+  if (!wrap || !popover || spotlightStepIndex < 0) return;
   const step = SETUP_SPOTLIGHT_STEPS[spotlightStepIndex];
   const tabBtn = document.getElementById('tabBtn-' + step.tab);
-  if (tabBtn && !tabBtn.classList.contains('active')) {
-    switchTab(step.tab, tabBtn);
-  }
+  if (tabBtn && !tabBtn.classList.contains('active')) switchTab(step.tab, tabBtn);
 
   wrap.style.display = 'block';
   document.getElementById('spotlightStepTag').textContent = `初期セットアップ (${spotlightStepIndex + 1} / ${SETUP_SPOTLIGHT_STEPS.length})`;
   document.getElementById('spotlightTitle').textContent = step.title;
   document.getElementById('spotlightDesc').textContent = step.desc;
   document.getElementById('spotlightExtraArea').innerHTML = step.extraHtml || '';
-
-  const prevBtn = document.getElementById('spotlightPrevBtn');
-  const nextBtn = document.getElementById('spotlightNextBtn');
-  prevBtn.style.display = spotlightStepIndex === 0 ? 'none' : 'inline-block';
-  nextBtn.textContent = spotlightStepIndex === SETUP_SPOTLIGHT_STEPS.length - 1 ? '完了して試合記録へ' : '次へ';
-
-  const targetEl = document.getElementById(step.targetId);
-  if (!targetEl) return;
-
-  targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-  setTimeout(() => {
-    if (spotlightStepIndex < 0) return;
-    const rect = targetEl.getBoundingClientRect();
-    const pad = 6;
-    const top = Math.max(8, rect.top - pad);
-    const left = Math.max(8, rect.left - pad);
-    const width = Math.min(window.innerWidth - 16, rect.width + pad * 2);
-    const height = rect.height + pad * 2;
-
-    focusBox.style.top = top + 'px';
-    focusBox.style.left = left + 'px';
-    focusBox.style.width = width + 'px';
-    focusBox.style.height = height + 'px';
-
-    const popRect = popover.getBoundingClientRect();
-    const popH = popRect.height || 210;
-    const popW = popRect.width || 360;
-
-    let popTop = top + height + 12;
-    if (popTop + popH > window.innerHeight - 12) {
-      popTop = Math.max(12, top - popH - 12);
-    }
-    let popLeft = Math.min(Math.max(12, left), window.innerWidth - popW - 12);
-
-    popover.style.top = popTop + 'px';
-    popover.style.left = popLeft + 'px';
-  }, 180);
+  document.getElementById('spotlightPrevBtn').style.display = spotlightStepIndex === 0 ? 'none' : 'inline-block';
+  document.getElementById('spotlightNextBtn').textContent = spotlightStepIndex === SETUP_SPOTLIGHT_STEPS.length - 1 ? '完了して試合記録へ' : '次へ';
+  document.getElementById('spotlightContent').scrollTop = 0;
+  positionSetupSpotlight(true);
 }
 
-window.addEventListener('resize', () => {
-  if (spotlightStepIndex >= 0) renderSpotlightStep();
-});
+function positionSetupSpotlight(revealTarget) {
+  if (spotlightStepIndex < 0) return;
+  const focusBox = document.getElementById('spotlightFocusBox');
+  const popover = document.getElementById('spotlightPopover');
+  const target = document.getElementById(SETUP_SPOTLIGHT_STEPS[spotlightStepIndex].targetId);
+  const vv = window.visualViewport;
+  const vw = vv ? vv.width : window.innerWidth;
+  const vh = vv ? vv.height : window.innerHeight;
+  const vx = vv ? vv.offsetLeft : 0;
+  const vy = vv ? vv.offsetTop : 0;
+  const gap = 12;
+  const compact = vw <= 640 || vh <= 480;
+  const width = Math.min(compact ? 520 : 390, vw - gap * 2);
+  popover.style.width = Math.max(0, width) + 'px';
+  popover.style.maxHeight = Math.max(0, Math.min(vh - gap * 2, compact ? vh * (vh <= 480 ? 0.72 : 0.56) : vh - gap * 2)) + 'px';
+  const height = popover.getBoundingClientRect().height;
+  let left = vx + (vw - width) / 2;
+  let top = vy + vh - height - gap;
+  if (target) {
+    if (revealTarget) {
+      // 即時スクロールで、移動途中の座標を取得しない。
+      const available = Math.max(0, vh - height - gap * 3);
+      const rect = target.getBoundingClientRect();
+      const desiredTop = vy + gap + Math.max(0, (available - Math.min(rect.height, available)) / 2);
+      window.scrollTo(window.scrollX, Math.max(0, window.scrollY + rect.top - desiredTop));
+    }
+    const rect = target.getBoundingClientRect();
+    if (!compact) {
+      left = Math.max(vx + gap, Math.min(rect.left, vx + vw - width - gap));
+      if (rect.bottom + gap + height <= vy + vh - gap) top = Math.max(vy + gap, rect.bottom + gap);
+      else if (rect.top - gap - height >= vy + gap) top = rect.top - gap - height;
+    }
+    // 大きなカードは、説明パネルに隠れない可視部分だけを強調する。
+    const l = Math.max(vx + 4, rect.left - 5);
+    const r = Math.min(vx + vw - 4, rect.right + 5);
+    let t = Math.max(vy + 4, rect.top - 5);
+    let b = Math.min(vy + vh - 4, rect.bottom + 5);
+    if (left < r && left + width > l && top < b && top + height > t) {
+      if (top - t >= b - (top + height)) b = Math.min(b, top - 5);
+      else t = Math.max(t, top + height + 5);
+    }
+    if (r > l && b > t) {
+      focusBox.style.display = 'block';
+      Object.assign(focusBox.style, { left: l + 'px', top: t + 'px', width: (r-l) + 'px', height: (b-t) + 'px' });
+    } else focusBox.style.display = 'none';
+  } else focusBox.style.display = 'none';
+  document.getElementById('spotlightBackdrop').style.background = focusBox.style.display === 'none' ? 'rgba(15,23,42,0.72)' : 'transparent';
+  popover.style.top = top + 'px';
+  popover.style.left = left + 'px';
+}
+
+window.addEventListener('resize', () => positionSetupSpotlight(true));
+window.addEventListener('scroll', () => positionSetupSpotlight(false), { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => positionSetupSpotlight(true));
+  window.visualViewport.addEventListener('scroll', () => positionSetupSpotlight(false));
+}
+document.getElementById('spotlightBackdrop').addEventListener('wheel', e => e.preventDefault(), { passive: false });
 
 function getEffectiveMatchSlots(m) {
   if (Array.isArray(m.finalSlots) && m.finalSlots.length === 5) {
@@ -6956,8 +7026,10 @@ if (getGasUrl()) {
   setSyncStatus('スプシ連携：未設定');
   if (!localStorage.getItem(STORAGE_KEY_SETUP_DISMISSED)) {
     setTimeout(() => {
-      startSetupSpotlight(0);
+      if (spotlightStepIndex < 0 && !localStorage.getItem(STORAGE_KEY_SETUP_DISMISSED) && !getGasUrl()) startSetupSpotlight(0);
     }, 350);
   }
 }
-</script></body></html>
+</script>
+</body>
+</html>
