@@ -1281,7 +1281,7 @@
 
       <h3 style="font-size:14px; margin:12px 0 4px 0; color:var(--primary);">総当たり星取表（マトリクス）</h3>
       <div class="note" style="margin-top:0; margin-bottom:8px;">
-        ※ <strong>自チームの試合結果・得点は「1. 試合記録」で確定したデータからすべて自動入力されます</strong>（青色のマス）。他チーム同士の対戦マスのみクリックで勝敗・得点を手入力できます。
+        ※ <strong>自チームの試合結果・得点は「1. 試合記録」で確定したデータからすべて自動入力されます</strong>（青色のマス）。他チーム同士の対戦マスのみクリックで勝敗・得点を手入力できます。全大会統合表示では、各大会の記録と従来の大会未指定記録をまとめて表示します。個別大会がある場合、統合表示からの入力・編集はできません。
       </div>
       <div class="table-wrap" style="margin-bottom:18px;">
         <table class="matrix-table" id="tourneyMatrixTable">
@@ -4705,6 +4705,8 @@ function proceedToNextMatchSheet() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// Keep a real tournament selection, but do not keep the initial empty-list placeholder.
+let tournamentFilterContext = null;
 function populateEventFilters() {
   const team = getCurrentTeam();
   const eventSet = new Set();
@@ -4726,7 +4728,11 @@ function populateEventFilters() {
   const tourneyFilter = document.getElementById('tourneyEventFilter');
   const prevHist = histFilter.value;
   const prevStats = statsFilter.value;
-  const prevTourney = tourneyFilter ? tourneyFilter.value : '';
+  const context = JSON.stringify([getGasUrl(), team.id]);
+  const sameContext = tournamentFilterContext === context;
+  const hadNamedEvents = tourneyFilter && Array.from(tourneyFilter.options).some(o => o.value && o.value !== '__ALL__');
+  const prevTourney = sameContext && tourneyFilter && hadNamedEvents ? tourneyFilter.value : '';
+  tournamentFilterContext = context;
 
   histFilter.innerHTML = `<option value="">すべての大会</option>`;
   statsFilter.innerHTML = `<option value="">すべての大会（通算）</option>`;
@@ -5790,6 +5796,10 @@ function editMatrixCell(teamA, teamB) {
   if (normalizeTeamNameForTourney(teamA) === myTeamNorm || normalizeTeamNameForTourney(teamB) === myTeamNorm) return;
   const filterEl = document.getElementById('tourneyEventFilter');
   const eventKey = (filterEl && filterEl.value) ? filterEl.value : '__ALL__';
+  if (eventKey === '__ALL__' && filterEl && Array.from(filterEl.options).some(o => o.value !== '__ALL__')) {
+    alert('全大会統合表示では対戦結果を編集できません。対象大会を1つ選択してください。');
+    return;
+  }
   const td = getTournamentData(team, eventKey);
   const pKey = getPairResultKey(teamA, teamB);
   const prev = td.results[pKey];
@@ -5885,7 +5895,11 @@ function buildTournamentComputation(team, eventKey) {
   const isAll = (eventKey === '__ALL__');
   const myTeamNorm = normalizeTeamNameForTourney(team.name);
   const teamsList = getTournamentTeamsList(team, eventKey);
-  const td = getTournamentData(team, eventKey);
+  // Aggregate each event's manual matches exactly once. Reading does not create a bucket.
+  const tournaments = team.tournaments || {};
+  const manualRecords = isAll
+    ? Object.values(tournaments).reduce((records, td) => records.concat(Object.values((td && td.results) || {})), [])
+    : Object.values((tournaments[eventKey] && tournaments[eventKey].results) || {});
 
   const standingsMap = {};
   teamsList.forEach(name => {
@@ -6005,7 +6019,7 @@ function buildTournamentComputation(team, eventKey) {
   });
 
   // 2. Manual matches between other teams
-  Object.values(td.results).forEach(rec => {
+  manualRecords.forEach(rec => {
     if (!rec || !rec.tA || !rec.tB || !rec.winner) return;
     const normA = normalizeTeamNameForTourney(rec.tA);
     const normB = normalizeTeamNameForTourney(rec.tB);
@@ -6246,11 +6260,13 @@ function renderTournamentView() {
         }
         const cells = (comp.matrix[rowTeam] && comp.matrix[rowTeam][colTeam]) ? comp.matrix[rowTeam][colTeam] : [];
         const isAutoPair = (rowTeam === myTeamNorm || colTeam === myTeamNorm);
-        const cellClass = isAutoPair ? 'auto-cell' : 'manual-cell';
-        const clickAttr = isAutoPair ? '' : `onclick="editMatrixCell('${escapeJsStr(rowTeam)}', '${escapeJsStr(colTeam)}')" title="クリックして結果を入力・編集"`;
+        const aggregateReadOnly = eventKey === '__ALL__' && filterEl && Array.from(filterEl.options).some(o => o.value !== '__ALL__');
+        const editable = !isAutoPair && !aggregateReadOnly;
+        const cellClass = isAutoPair ? 'auto-cell' : (editable ? 'manual-cell' : '');
+        const clickAttr = editable ? `onclick="editMatrixCell('${escapeJsStr(rowTeam)}', '${escapeJsStr(colTeam)}')" title="クリックして結果を入力・編集"` : (aggregateReadOnly && !isAutoPair ? 'title="編集するには対象大会を1つ選択してください"' : '');
 
         if (cells.length === 0) {
-          rowHtml += `<td class="${cellClass}" ${clickAttr} style="color:var(--muted);">${isAutoPair ? '未対戦' : '＋入力'}</td>`;
+          rowHtml += `<td class="${cellClass}" ${clickAttr} style="color:var(--muted);">${editable ? '＋入力' : '未対戦'}</td>`;
         } else {
           const dispLines = cells.map(c => {
             const mark = c.outcome === 'WIN' ? '<span class="res-win">〇</span>'
